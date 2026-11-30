@@ -26,6 +26,7 @@ test("each check type passes and fails as intended", () => {
   assert.ok(passes(turn, { type: "contains", value: "garden room" }));
   assert.ok(!passes(turn, { type: "not_contains", value: "GARDEN" }));
   assert.ok(passes(turn, { type: "contains_any", value: ["cats", "dogs are welcome"] }));
+  assert.ok(passes({ reply: "Dogs aren\u2019t allowed." }, { type: "contains", value: "aren't allowed" }), "a curly apostrophe counts as a straight one");
   assert.ok(passes(turn, { type: "agent_ran", value: "plan_auditor" }));
   assert.ok(!passes(turn, { type: "agent_ran", value: "plan" }), "an agent name matches whole, not as a prefix");
   assert.ok(passes(turn, { type: "tool_called", value: "plan_trip" }));

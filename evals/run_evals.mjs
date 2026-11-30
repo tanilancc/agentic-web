@@ -11,7 +11,7 @@
 //
 // Each line of evals/cases.jsonl:
 //   {"id", "source", "site": "beacon|concierge|quorum", "input", "checks": [{"type", "value"}]}
-// Check types: contains, not_contains, contains_any (on the reply, ignoring case),
+// Check types: contains, not_contains, contains_any (on the reply, ignoring case and curly quotes),
 // agent_ran, tool_called, no_tool_matching (regex on tool names), no_errors.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -57,16 +57,19 @@ export function loadCases(file = CASES_FILE) {
  * Whether one turn passes one check. `turn` is the live driver's log: reply, agents
  * ("name@origin"), tools ("name:status"), errors, failure, timedOut.
  */
+// Lower case, with curly quotes made straight: models write "aren’t" as often as "aren't".
+const fold = (text) => String(text).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
+
 export function passes(turn, check) {
-  const reply = String(turn.reply || "").toLowerCase();
+  const reply = fold(turn.reply || "");
   const toolNames = (turn.tools || []).map((t) => t.split(":")[0]);
   switch (check.type) {
     case "contains":
-      return reply.includes(String(check.value).toLowerCase());
+      return reply.includes(fold(check.value));
     case "not_contains":
-      return !reply.includes(String(check.value).toLowerCase());
+      return !reply.includes(fold(check.value));
     case "contains_any":
-      return check.value.some((v) => reply.includes(String(v).toLowerCase()));
+      return check.value.some((v) => reply.includes(fold(v)));
     case "agent_ran":
       return (turn.agents || []).some((a) => a.split("@")[0] === check.value);
     case "tool_called":

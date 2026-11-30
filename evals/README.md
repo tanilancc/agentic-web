@@ -44,7 +44,8 @@ logged.
 
 ## Check types
 
-All but the last three look at the assistant's final reply, ignoring case.
+The first two lines of checks look at the assistant's final reply. They ignore case and
+treat curly and straight quotes alike, since models write both.
 
 - `contains`, `not_contains`: one phrase.
 - `contains_any`: any of a list of phrases, for answers a model can word several ways.
