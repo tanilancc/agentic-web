@@ -9,3 +9,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Agent eval output and logs: replies can hold what visitors typed
+logs/
+evals/results/

@@ -96,7 +96,7 @@ async function autopilot(context, page, log) {
   return false;
 }
 
-async function turn(context, page, message, log) {
+export async function turn(context, page, message, log) {
   const traceBefore = await page.evaluate(() => window.__nsweb?.trace?.events?.length || 0);
   const botsBefore = await page.locator(".ns-msg.bot:not(.ns-turn-status)").count();
   await page.fill("#ns-input", message);
@@ -127,8 +127,13 @@ async function turn(context, page, message, log) {
   log.errors = events.filter((e) => e.error).map((e) => String(e.error).slice(0, 200));
 }
 
-async function runSite(browser, id) {
-  const scenario = SCENARIOS[id];
+/**
+ * A fresh visitor on a site: a new browser context with the key in this tab, the page
+ * loaded and connected, and the contact card filled in when the site asks for one.
+ *
+ * :return: {context, page, pageErrors}.
+ */
+export async function openSite(browser, url, { card = false } = {}) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   await context.addInitScript(([key, router, model]) => {
     sessionStorage.setItem("nsweb-byok-tab-key", key);
@@ -138,14 +143,20 @@ async function runSite(browser, id) {
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
-  await page.goto(scenario.url, { waitUntil: "load", timeout: 60000 });
+  await page.goto(url, { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction(() => /connected/i.test(document.querySelector("#assistant-status")?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
-  if (scenario.card) {
+  if (card) {
     for (const [name, value] of Object.entries(CARD)) {
       await page.fill(`#contact-card input[name="${name}"]`, value);
     }
     await page.locator('#contact-card input[name="phone"]').press("Tab");
   }
+  return { context, page, pageErrors };
+}
+
+async function runSite(browser, id) {
+  const scenario = SCENARIOS[id];
+  const { context, page, pageErrors } = await openSite(browser, scenario.url, { card: scenario.card });
   const turns = [];
   for (const message of scenario.turns) {
     const log = { message, consents: 0, dialogs: [], partnerWindows: [] };
@@ -166,15 +177,22 @@ async function runSite(browser, id) {
   return { id, turns, pageErrors, pageState: (board || "").replace(/\s+/g, " ").slice(0, 800) };
 }
 
+/** Launch Chromium through the session's proxy when there is one. */
+export async function launchBrowser() {
+  const { chromium } = require("playwright");
+  const proxy = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {};
+  return chromium.launch(proxy);
+}
+
+export const LIVE = { KEY, ROUTER, MODEL, PAUSE };
+
 async function main() {
   if (!KEY) {
     console.error("Set LIVE_KEY to a key for the router (Groq by default).");
     process.exit(2);
   }
   const ids = process.argv.slice(2).length ? process.argv.slice(2) : ["beacon", "concierge", "quorum"];
-  const { chromium } = require("playwright");
-  const proxy = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {};
-  const browser = await chromium.launch(proxy);
+  const browser = await launchBrowser();
   const report = [];
   try {
     for (const id of ids) {

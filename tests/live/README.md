@@ -21,3 +21,7 @@ LIVE_KEY=gsk_... node tests/live/run_live_model_check.mjs concierge
 Groq's free tier allows 8,000 tokens a minute, so leave about a minute between turns
 (`LIVE_PAUSE_MS=65000`). A turn in which an agent delegates to a second agent can exceed
 that limit on its own.
+
+To score the assistants instead of reading every reply, run the eval cases in
+[`evals/`](../../evals/README.md). They reuse this driver and report a pass rate, time and
+tokens per case.
